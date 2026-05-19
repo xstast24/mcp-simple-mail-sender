@@ -1,0 +1,39 @@
+{
+  "name": "mcp-simple-mail-sender",
+  "version": "1.0.0",
+  "description": "MCP server for sending email via SMTP",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "mcp-simple-mail-sender": "index.js"
+  },
+  "files": [
+    "index.js",
+    "src/",
+    "LICENSE"
+  ],
+  "author": "Filip Stastny",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xstast24/mcp-simple-mail-sender.git"
+  },
+  "homepage": "https://github.com/xstast24/mcp-simple-mail-sender#readme",
+  "bugs": {
+    "url": "https://github.com/xstast24/mcp-simple-mail-sender/issues"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.9.0",
+    "nodemailer": "^6.9.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "email",
+    "smtp",
+    "nodemailer",
+    "model-context-protocol"
+  ],
+  "license": "MIT"
+}
