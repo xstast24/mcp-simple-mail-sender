@@ -84,11 +84,11 @@ Each attachment object:
 
 ```json
 {
-  "to": "alice@example.com",
-  "subject": "Hello",
-  "body": "<h1>Hi Alice</h1>",
+  "to": "aragorn@example.com",
+  "subject": "Important question",
+  "body": "<h1>Where was Gondor when the Westfold fell?</h1>",
   "html": true,
-  "attachments": [{ "filename": "/home/user/docs/report.pdf" }]
+  "attachments": [{ "filename": "/users/theoden/map.pdf" }]
 }
 ```
 
