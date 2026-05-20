@@ -114,9 +114,13 @@ Use `SMTP_EHLO_FIRST=true` for proxies that need the client to speak first but w
 
 ## Troubleshooting
 
-To test your SMTP configuration without going through the MCP layer:
+To test your SMTP configuration without going through the MCP layer, clone the repo and run `test.js` directly:
 
 ```bash
+git clone https://github.com/xstast24/mcp-simple-mail-sender.git
+cd mcp-simple-mail-sender
+npm install
+
 SMTP_HOST=smtp.example.com \
 EMAIL_USER=you@example.com \
 EMAIL_PASS=your-password \
@@ -124,6 +128,8 @@ node test.js recipient@example.com "Test subject" "Test body"
 ```
 
 Add any extra flags (`SMTP_TRIGGER_FIRST=true`, `SMTP_EHLO_HOST=myhostname`, etc.) to the same command.
+
+> **Note:** `test.js` is not included in the published npm package — cloning the repository is required to use it.
 
 ## Running locally
 
