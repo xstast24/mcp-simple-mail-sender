@@ -1,6 +1,16 @@
 # mcp-simple-mail-sender
 
-A minimal MCP server that exposes a single `send_email` tool, enabling AI agents to send email via any standard SMTP server.
+A minimal MCP server that enables AI agents and automated pipelines to send email via any standard SMTP server.
+
+**Three tools, one purpose — start with `send_email`:**
+
+| Tool | What it does | When to use instead |
+|---|---|---|
+| [`send_email`](#tool-send_email) ⭐ | Send an email with structured arguments — **recommended for most use cases** | — |
+| [`send_email_json_arg`](#tool-send_email_json_arg) | Send an email by passing the entire payload as a single JSON string | Your tooling can only template a single top-level string value |
+| [`send_email_flat_args`](#tool-send_email_flat_args) | Send an email with a fully flat argument structure — no nested objects | Your tooling does not support nested arguments or nested templating |
+
+> **For AI agents and standard MCP clients, use `send_email`.** The other two tools exist for specific edge cases in pipeline tooling that imposes restrictions on argument structure.
 
 ## MCP Configuration
 
@@ -47,7 +57,11 @@ claude mcp add simple-mail-sender \
 | `SMTP_SEND_TIMEOUT` | no | `60000` | Overall send timeout in milliseconds |
 | `EMAIL_FROM` | no | `EMAIL_USER` | Envelope `From` address |
 
-## Tool: `send_email`
+---
+
+## Tool: `send_email` ⭐
+
+Send an email via SMTP. Accepts standard structured arguments — **this is the recommended tool** for AI agents and MCP clients.
 
 ### Parameters
 
@@ -91,6 +105,99 @@ Each attachment object:
   "attachments": [{ "filename": "/users/theoden/map.pdf" }]
 }
 ```
+
+---
+
+## Tool: `send_email_json_arg`
+
+Send an email by passing the entire argument structure as a single JSON string.
+
+Same functionality as `send_email` — the difference is only in how arguments are passed. Use this when your tooling can only apply templating or dynamic substitution to a single top-level string value, not to individual structured fields.
+
+### Parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `payload` | string | yes | Full email definition as a JSON string (same fields as `send_email`) |
+
+### Example tool call
+
+```json
+{
+  "payload": "{\"to\":\"recipient@example.com\",\"subject\":\"Hello\",\"body\":\"Hi there.\",\"attachments\":[{\"filename\":\"/tmp/report.pdf\"}]}"
+}
+```
+
+### Example — Jinja pipeline where the whole payload is a single templated value
+
+```yaml
+tool: send_email_json_arg
+arguments:
+  payload: >
+    {
+      "to": "{{ recipient }}",
+      "subject": "{{ subject }}",
+      "body": "{{ body }}",
+      "attachments": [
+        { "filename": "report.pdf", "content": "{{ report_b64 }}", "contentType": "application/pdf" },
+        { "filename": "{{ log_path }}" }
+      ]
+    }
+```
+
+---
+
+## Tool: `send_email_flat_args`
+
+Send an email using a fully flat argument structure — no nested objects.
+
+Same functionality as `send_email` — the difference is only in how arguments are passed. Attachments are passed as individual top-level fields (`attachment_0_filename`, `attachment_0_content`, `attachment_0_content_type`, … up to `attachment_8_*`). Use this when your tooling does not support nested arguments or cannot template nested keys.
+
+### Parameters
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `to` | string | yes | Recipient(s), comma-separated |
+| `subject` | string | yes | Email subject |
+| `body` | string | yes | Email body (plain text or HTML) |
+| `html` | boolean | no | Set `true` if body is HTML |
+| `cc` | string | no | CC recipients, comma-separated |
+| `attachment_N_filename` | string | no | Display filename. If `attachment_N_content` is omitted, used as filesystem path. |
+| `attachment_N_content` | string | no | Base64-encoded file content. |
+| `attachment_N_content_type` | string | no | MIME type, e.g. `application/pdf` |
+
+(`N` = 0–8, up to 9 attachments)
+
+### Example tool call
+
+```json
+{
+  "to": "recipient@example.com",
+  "subject": "Monthly report",
+  "body": "See attached.",
+  "attachment_0_filename": "report.pdf",
+  "attachment_0_content": "JVBERi0xLj...",
+  "attachment_0_content_type": "application/pdf"
+}
+```
+
+### Example — Jinja YAML pipeline where only top-level keys are templated
+
+```yaml
+# Every value is a top-level key — Jinja resolves all {{ }} tokens correctly,
+# including attachment content that would be inaccessible inside send_email's nested array.
+tool: send_email_flat_args
+arguments:
+  to: recipient@example.com
+  subject: "Pipeline report {{ run_id }}"
+  body: "Run {{ run_id }} completed."
+  attachment_0_filename: report.pdf
+  attachment_0_content: "{{ report_b64 }}"
+  attachment_0_content_type: application/pdf
+  attachment_1_filename: "{{ log_path }}"
+```
+
+---
 
 ## Non-standard SMTP proxies
 
