@@ -53,6 +53,23 @@ const server = new Server(
   { capabilities: { tools: {} } }
 );
 
+// Build flat attachment properties for send_email_flat schema (0..8)
+const FLAT_ATTACHMENT_PROPS = {};
+for (let i = 0; i <= 8; i++) {
+  FLAT_ATTACHMENT_PROPS[`attachment_${i}_filename`] = {
+    type: 'string',
+    description: `Attachment ${i}: display filename, or filesystem path if content is omitted.`,
+  };
+  FLAT_ATTACHMENT_PROPS[`attachment_${i}_content`] = {
+    type: 'string',
+    description: `Attachment ${i}: base64-encoded content. Omit to read from filesystem path in filename.`,
+  };
+  FLAT_ATTACHMENT_PROPS[`attachment_${i}_content_type`] = {
+    type: 'string',
+    description: `Attachment ${i}: MIME type, e.g. application/pdf`,
+  };
+}
+
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: [
     {
@@ -104,15 +121,42 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         },
       },
     },
+    {
+      name: 'send_email_json_arg',
+      description: 'Send an email by passing the full argument structure as a single JSON string. Useful when the entire payload is constructed or templated as one value before the tool call.',
+      inputSchema: {
+        type: 'object',
+        required: ['payload'],
+        properties: {
+          payload: {
+            type: 'string',
+            description: 'JSON string with the same structure as send_email (to, subject, body, html, cc, attachments).',
+          },
+        },
+      },
+    },
+    {
+      name: 'send_email_flat_args',
+      description: 'Send an email using a fully flat argument structure. Attachments are passed as individual top-level fields (attachment_0_filename, attachment_0_content, attachment_0_content_type … up to attachment_8_*). Useful when nested arguments are not supported, e.g. in some YAML-based pipeline tools with limited templating.',
+      inputSchema: {
+        type: 'object',
+        required: ['to', 'subject', 'body'],
+        properties: {
+          to: { type: 'string', description: 'Recipient(s), comma-separated' },
+          subject: { type: 'string' },
+          body: { type: 'string', description: 'Email body (plain text or HTML)' },
+          html: { type: 'boolean', description: 'Set true if body is HTML' },
+          cc: { type: 'string', description: 'CC recipients, comma-separated' },
+          ...FLAT_ATTACHMENT_PROPS,
+        },
+      },
+    },
   ],
 }));
 
-server.setRequestHandler(CallToolRequestSchema, async request => {
-  if (request.params.name !== 'send_email') {
-    throw new Error(`Unknown tool: ${request.params.name}`);
-  }
+// ── shared send helper ────────────────────────────────────────────────────────
 
-  const args = request.params.arguments ?? {};
+async function sendEmail(args) {
   const missing = ['to', 'subject', 'body'].filter(k => !args[k]);
   if (missing.length) {
     return {
@@ -148,6 +192,47 @@ server.setRequestHandler(CallToolRequestSchema, async request => {
       isError: true,
     };
   }
+}
+
+// ── request handlers ──────────────────────────────────────────────────────────
+
+server.setRequestHandler(CallToolRequestSchema, async request => {
+  const { name, arguments: rawArgs = {} } = request.params;
+
+  if (name === 'send_email') {
+    return sendEmail(rawArgs);
+  }
+
+  if (name === 'send_email_json_arg') {
+    const { payload } = rawArgs;
+    if (!payload) {
+      return { content: [{ type: 'text', text: 'Missing required field: payload' }], isError: true };
+    }
+    let args;
+    try {
+      args = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    } catch {
+      return { content: [{ type: 'text', text: 'Invalid JSON in payload field' }], isError: true };
+    }
+    return sendEmail(args);
+  }
+
+  if (name === 'send_email_flat_args') {
+    // Assemble attachments from flat attachment_N_* keys (N = 0..8)
+    const attachments = [];
+    for (let i = 0; i <= 8; i++) {
+      const filename = rawArgs[`attachment_${i}_filename`];
+      if (!filename) continue;
+      attachments.push({
+        filename,
+        content: rawArgs[`attachment_${i}_content`],
+        contentType: rawArgs[`attachment_${i}_content_type`],
+      });
+    }
+    return sendEmail({ ...rawArgs, attachments: attachments.length ? attachments : undefined });
+  }
+
+  throw new Error(`Unknown tool: ${name}`);
 });
 
 export async function startServer() {

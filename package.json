@@ -35,5 +35,8 @@
     "nodemailer",
     "model-context-protocol"
   ],
+  "scripts": {
+    "test": "node --test src/server.test.js"
+  },
   "license": "MIT"
 }
